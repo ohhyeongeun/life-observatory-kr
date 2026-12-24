@@ -29,11 +29,19 @@ test('바꿔 보기: 방향이 상식과 맞고 원본을 바꾸지 않는다', 
   assert.ok(!I.whatIf({ ...EXAMPLE, birthYear: 1950 }, T).rows.some(r => ['later', 'defer', 'commute'].includes(r.id)));
 });
 test('변화 기록은 하루 한 줄', () => { let h = []; h = I.addSnapshot(h, I.snapshot(EXAMPLE, T)); h = I.addSnapshot(h, { ...I.snapshot(EXAMPLE, T), net: 5 }); h = I.addSnapshot(h, I.snapshot(EXAMPLE, '2026-12-23')); assert.equal(h.length, 2); assert.equal(h[0].d, '2026-12-23'); assert.equal(h[1].net, 5); assert.equal(merge(EXAMPLE, { history: h }).history.length, 2); });
-test('금액 읽기', () => { for (const [s, v] of [['3억 2,000만원', 32000], ['3억2000', 32000], ['320만원', 320], ['320', 320], ['3,200,000원', 320], ['1.5억', 15000], ['0', 0], ['5천만원', 5000], ['1억 5천', 15000], ['2억원', 20000], ['-100만원', -100]]) assert.equal(I.parseMoney(s), v, s); for (const s of ['', '많음', '만원', '3억쯤']) assert.equal(I.parseMoney(s), null, s); });
+test('금액 읽기', () => { for (const [s, v] of [['3억 2,000만원', 32000], ['3억2000', 32000], ['320만원', 320], ['320', 320], ['3,200,000원', 320], ['1.5억', 15000], ['0', 0], ['5천만원', 5000], ['1억 5천', 15000], ['2억원', 20000], ['-100만원', -100], ['5천원', 0.5], ['1억 5000원', 10000.5], ['5천500원', 0.55], ['5천만5000원', 5000.5]]) assert.equal(I.parseMoney(s), v, s); for (const s of ['', '많음', '만원', '3억쯤']) assert.equal(I.parseMoney(s), null, s); });
 test('붙여넣기: 예시 전체를 읽고, 빈 줄은 두고, 모르는 줄은 알린다', () => {
   const full = I.parseInput(I.INPUTS.map(f => `${f[1]}: ${f[5]}`).join('\n'), ['서울']); assert.deepEqual(full.bad, []); assert.equal(full.ok.length, I.INPUTS.length + 1);
   const m = Object.fromEntries(full.ok.map(x => [x[0], x[2]])); assert.equal(m.birthYear, 1990); assert.equal(m.birthMonth, 6); assert.equal(m.commuteMin, 80); assert.equal(m['assets.jeonse'], 15000); assert.equal(m.smoke, false); assert.equal(m.sex, 'm');
   assert.deepEqual(I.parseInput(I.TEMPLATE), { ok: [], bad: [] });
   const r = I.parseInput('월 소득: 400\n성별: ?\n이상한 줄\n은퇴 나이: 500\n사는 도시: 화성'); assert.equal(r.ok.length, 2 - 0); assert.equal(r.bad.length, 3);
   assert.deepEqual(I.parseInput('사는 도시: 서울특별시', ['서울']).ok[0][2], '서울'); assert.equal(I.parseInput('사는 도시: 화성', ['서울']).bad.length, 1);
+});
+
+test('하루 영향은 자산 구간과 같은 날짜의 환율만 곱한다', () => {
+  const sp = { daily: [['2026-12-22', 100], ['2026-12-23', 110]] };
+  const fx = { daily: [['2026-12-22', 100], ['2026-12-23', 90], ['2026-12-24', 180]] };
+  near(I.dayImpact({ kr: 0, us: 100, gold: 0, crypto: 0 }, { sp500: sp, usdkrw: fx }).total, -1, 1e-9);
+  const noFx = { daily: [['2026-12-23', 90], ['2026-12-24', 180]] };
+  near(I.dayImpact({ kr: 0, us: 100, gold: 0, crypto: 0 }, { sp500: sp, usdkrw: noFx }).total, 10, 1e-9);
 });
