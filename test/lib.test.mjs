@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as Q from '../site/js/lib/quant.js';
+import * as A from '../site/js/lib/actuarial.js';
+import * as P from '../site/js/lib/position.js';
+import * as E from '../site/js/lib/events.js';
+import * as L from '../site/js/lib/life.js';
+import { REF } from '../site/js/lib/ref.js';
+const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m || ''} ${a} vs ${b}`);
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const { EXAMPLE, merge } = await import('../site/js/store.js');
+
+test('통계 함수', () => {
+  near(Q.quantile([1, 2, 3, 4], 0.5), 2.5, 1e-9); near(Q.pctRank([1, 2, 3, 4], 3), 0.625, 1e-9);
+  near(Q.maxDrawdown([100, 120, 60, 90]), -0.5, 1e-9); near(Q.corr([1, 2, 3], [2, 4, 6]), 1, 1e-9); near(Q.corr([1, 2, 3], [3, 2, 1]), -1, 1e-9);
+  const v = Q.histVaR(Array.from({ length: 101 }, (_, i) => (i - 50) / 100)); near(v.var, 0.45, 1e-9); assert.ok(v.cvar > v.var);
+});
+test('원리금균등 상환액은 잔액을 0으로 만든다', () => { const p = Q.payment(10000, 0.05, 360); near(p, 53.68, 0.01); let b = 10000; for (let i = 0; i < 360; i++) b = b * (1 + 0.05 / 12) - p; near(b, 0, 1e-6); });
+test('손익분기 상승률에서 매수와 임차 비용이 같다', () => { const a = { price: 60000, loan: 30000, loanRate: 0.05, years: 8, deposit: 35000, monthlyRent: 0, altReturn: 0.04 }, r = Q.buyVsRent({ ...a, growth: Q.breakEvenGrowth(a) }); near(r.buyCost, r.rentCost, 1); });
+test('대안 수익률 0, 무대출, 비용 0이면 비용은 집값 변화뿐', () => { const r = Q.buyVsRent({ price: 100, loan: 0, loanRate: 0, years: 5, deposit: 50, monthlyRent: 0, growth: 0, altReturn: 0, buyCost: 0, holdCost: 0, sellCost: 0 }); near(r.buyCost, 0, 1e-9); near(r.rentCost, 0, 1e-9); });
+for (const s of ['m', 'f']) test(`생명표 재현 ${s}`, () => { for (const [x, e] of A.ANCHORS[s].e) near(A.lifeExp(x, s), e, 0.15, `e${x}`); for (const [x, t, p] of A.ANCHORS[s].s) near(A.survival(x, t, s), p, 0.02, `${x}+${t}`); });
+test('생존함수 성질', () => { near(A.survival(30, 20, 'm') * A.survival(50, 15, 'm'), A.survival(30, 35, 'm'), 1e-9); let l = 1; for (let t = 0; t < 90; t++) { const v = A.survival(20, t, 'f'); assert.ok(v <= l); l = v; } assert.ok(A.lifeExp(40, 'm', 2) < A.lifeExp(40, 'm')); near(A.survival(40, A.deathAgeAt(40, 'm', 0.5) - 40, 'm'), 0.5, 1e-6); });
+test('보험 등식: 종신보험 = 1 − d·연금', () => { const i = 0.03, n = A.MAX_AGE - 40 + 1; near(A.termNSP(40, n, 'm', i), 1 - i / (1 + i) * A.annuity(40, 'm', i) - (1 + i) ** -n * A.survival(40, n, 'm'), 1e-9); });
+test('40세 남성 1억 20년 정기보험 순보험료가 상식적 범위', () => { const w = A.termMonthly(40, 20, 'm', 0.025) * 1e8; assert.ok(w > 10000 && w < 35000, w); });
+test('시뮬레이션은 재현 가능하고 단조롭다', () => { const a = { age: 40, sex: 'm', assets: 10000, annualSave: 500, annualSpendRetired: 2400, retireAge: 60, pension: 1200, pensionAge: 65, mu: 0.03, sigma: 0.12 }; const x = A.lifetimeSim(a); assert.equal(x.ruin, A.lifetimeSim(a).ruin); assert.ok(A.lifetimeSim({ ...a, assets: 100000 }).ruin < x.ruin); assert.equal(A.lifetimeSim({ ...a, assets: 1e9 }).ruin, 0); });
+test('순자산 분포가 공표값을 재현한다', () => { const W = REF.wealth; near(P.wealthCdf(W.median), 0.5, 1e-9); near(P.wealthCdf(30000), W.under3, 1e-9); near(P.wealthCdf(100000), 1 - W.over10, 1e-9); near(P.wealthCdf(W.top10), 0.9, 1e-9); for (const q of [0.1, 0.4, 0.7, 0.95]) near(P.wealthCdf(P.wealthAt(q)), q, 1e-6); let m = 0; for (let i = 0; i < 1e5; i++) m += P.wealthAt((i + 0.5) / 1e5) / 1e5; near(m, W.mean, W.mean * 0.1, '평균'); });
+test('일정', () => { assert.equal(E.shift('2027-07-25'), '2027-07-26'); assert.equal(E.shift('2027-07-31'), '2027-08-02'); const l = E.upcoming('2026-12-24', 60); assert.ok(l.some(e => e.date === '2027-01-14' && e.title.includes('금통위') )); assert.ok(l.some(e => e.date === '2027-01-14' && e.title === '옵션 만기')); assert.equal(E.addDays('2026-12-31', 1), '2027-01-01'); assert.match(E.toICS([{ date: '2027-01-14', title: 'a,b' }]), /SUMMARY:a\\,b/); });
+test('점수는 0~100이고 추천은 상황에 맞는다', () => { for (const s of Object.values(L.scores(EXAMPLE, '2026-12-24'))) assert.ok(s >= 0 && s <= 100); const r = L.rankActions(EXAMPLE, '2026-12-24'); assert.ok(!r.some(a => a.id === 'quit')); assert.ok(L.rankActions({ ...EXAMPLE, smoke: true }, '2026-12-24').some(a => a.id === 'quit')); const z = { ...EXAMPLE, income: 0, spend: 0, workH: 0, commuteMin: 0 }; for (const s of Object.values(L.scores(z, '2026-12-24'))) assert.ok(Number.isFinite(s)); });
+test('가져오기는 잘못된 값을 버린다', () => { const m = merge(EXAMPLE, JSON.parse('{"income":"x","sex":"q","assets":{"cash":7},"__proto__":{"bad":1},"notes":{"__proto__":{"a":1},"n":{"body":"b"}},"people":[1,{"id":"a"}],"nope":1}')); assert.equal(m.income, EXAMPLE.income); assert.equal(m.sex, 'm'); assert.equal(m.assets.cash, 7); assert.equal(m.assets.kr, EXAMPLE.assets.kr); assert.equal(m.bad, undefined); assert.deepEqual(Object.keys(m.notes), ['n']); assert.equal(m.people.length, 1); assert.equal(m.nope, undefined); });
+test('브라이어 점수', () => { near(P.brier([{ p: 80, outcome: 1 }, { p: 50, outcome: 0 }, { p: 9, outcome: null }]), 0.145, 1e-9); assert.equal(P.brier([]), null); });

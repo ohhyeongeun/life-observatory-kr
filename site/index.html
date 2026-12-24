@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="거시경제, 자산, 시간, 건강, 관계를 한곳에서 보는 한국 거주자용 오픈소스 대시보드">
+<title>삶의 관측소</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<div class="shell">
+  <div class="side">
+    <a class="brand" href="#/today">삶의 관측소</a>
+    <nav id="nav" aria-label="화면"></nav>
+    <button id="theme" type="button" class="quiet"></button>
+  </div>
+  <div class="content">
+    <p id="example" class="example" hidden>지금은 가상의 예시 숫자입니다. <a href="#/me">내 정보를 입력하세요</a>. 입력값은 이 브라우저에만 저장됩니다.</p>
+    <main id="main" tabindex="-1"><p>자료를 불러오는 중입니다.</p></main>
+    <noscript>이 사이트는 JavaScript가 필요합니다.</noscript>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

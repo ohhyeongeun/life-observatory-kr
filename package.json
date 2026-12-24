@@ -1,0 +1,15 @@
+{
+  "name": "life-observatory-kr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "거시경제, 자산, 시간, 건강, 관계를 한곳에서 보는 한국 거주자용 대시보드",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "update": "node scripts/update.mjs",
+    "fit": "node scripts/fit-mortality.mjs",
+    "start": "python -m http.server 8123 -d site"
+  }
+}

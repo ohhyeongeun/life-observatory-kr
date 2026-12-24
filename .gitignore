@@ -1,0 +1,4 @@
+node_modules/
+site/data/news.json
+.DS_Store
+life-observatory-*.json

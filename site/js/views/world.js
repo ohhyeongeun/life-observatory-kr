@@ -1,0 +1,19 @@
+import { h, live, card, tile, form, num, won, note, link, today } from '../ui.js';
+import { me } from '../store.js';
+import { lineChart, bars } from '../charts.js';
+import { timeLeft } from '../lib/life.js';
+const THEMES = { '한국 사회': ['SP.DYN.TFRT.IN', 'SP.POP.65UP.TO.ZS', 'SP.DYN.LE00.IN', 'SH.STA.SUIC.P5', 'SI.POV.GINI', 'SG.GEN.PARL.ZS'], '지구촌': ['SI.POV.DDAY', 'SH.DYN.MORT', 'EG.ELC.ACCS.ZS', 'EN.GHG.CO2.PC.CE.AR5', 'EG.FEC.RNEW.ZS', 'NY.GDP.PCAP.PP.CD'] };
+const MEAN = { 'SP.DYN.TFRT.IN': '인구를 유지하려면 약 2.1명이 필요합니다.', 'SH.STA.SUIC.P5': '주변 사람에게 안부를 묻는 일이 통계를 바꿉니다.', 'EN.GHG.CO2.PC.CE.AR5': '한국인 한 사람의 배출량은 세계 평균보다 많습니다.', 'SH.DYN.MORT': '예방할 수 있는 죽음이 가장 많이 남아 있는 곳입니다.', 'SI.POV.DDAY': '적은 돈이 가장 크게 쓰이는 영역입니다.', 'SP.POP.65UP.TO.ZS': '연금, 의료, 돌봄 부담과 직접 이어집니다.' };
+const STOP = new Set('있다 없다 한다 했다 위해 대한 통해 오늘 내일 올해 내년 지난해 단독 속보 종합 한국 우리 이상 이하 관련 최대 최고 기자 뉴스 사진 영상 포토 인터뷰 칼럼 사설 기획 이번 함께 모든 새로운 가장 다시 까지 부터 에서 으로'.split(' '));
+export const hot = topics => { const m = new Map(); for (const l of Object.values(topics || {})) for (const n of l) for (const w of new Set(n.title.replace(/[^가-힣A-Za-z0-9 ]/g, ' ').split(/\s+/).map(x => x.replace(/(에서|으로|까지|부터|에게|하는|했다|한다|은|는|이|가|을|를|의|에|로|도|와|과)$/, '')).filter(x => x.length >= 2 && !/^\d/.test(x) && !STOP.has(x)))) m.set(w, (m.get(w) || 0) + 1); return [...m].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 12); };
+export default ({ market: M, news }) => {
+  const W = M.world, words = hot(news?.topics);
+  const small = id => { const x = W[id]; if (!x) return null; const s = [['KOR', '한국', 's1'], ['WLD', '세계', 's2'], ['OED', 'OECD', 's3']].filter(c => x.data[c[0]]?.length > 1); const k = x.data.KOR?.at(-1), big = Math.max(...s.flatMap(c => x.data[c[0]].map(p => p[1])));
+    return s.length ? card(x.name, k ? `한국 ${num(k[1], big < 100 ? 1 : 0)}${x.unit.length < 3 ? '' : ' '}${x.unit} (${k[0].slice(0, 4)}년)` : x.unit, lineChart({ label: x.name, series: s.map(c => ({ name: c[1], cls: c[2], points: x.data[c[0]] })), height: 170, xf: v => v.slice(0, 4), fmt: v => num(v, big < 10 ? 1 : 0), zero: true }), MEAN[id] && note(MEAN[id])) : null; };
+  return [h('header.page', h('h1', '사회와 지구촌'), h('p.lead', '나에게 영향을 주는 사회의 흐름과, 내가 세상에 줄 수 있는 영향을 봅니다.')),
+    words.length > 0 && card('오늘 자주 나온 말', '여덟 분야 뉴스 제목에서 센 횟수', bars(words.map(w => ({ name: w[0], value: w[1], text: w[1] + '번' })), words[0][1])),
+    h('section', h('h2', '사회·문화 뉴스'), news?.topics ? h('div.newsgrid', Object.entries(news.topics).map(([k, l]) => h('div', h('h3', k), h('ul.news', l.slice(0, 7).map(n => h('li', link(n.url, n.title), h('small', n.src))))))) : note('뉴스를 불러오지 못했습니다.')),
+    ...Object.entries(THEMES).map(([k, l]) => h('section', h('h2', k), h('div.grid3', l.map(small)))), note('출처: ', link('https://data.worldbank.org/', 'World Bank Open Data'), '. 국가마다 최근 연도가 다릅니다.'),
+    live(() => { const p = me(), T = timeLeft(p, today()), yrs = Math.max(0, Math.min(T.healthy, 60)); return card('내가 남길 수 있는 것', '지금의 습관을 건강한 동안 이어 간다면', h('div.tiles', tile('기부', won(p.donation * 12 * yrs), `매달 ${won(p.donation)}`), tile('봉사', `${num(p.volunteer * 12 * yrs)}시간`, `매달 ${num(p.volunteer)}시간`), tile('배움', `${num(p.learnH * 52 * yrs)}시간`, '남에게 가르칠 수 있는 시간')), form([['donation', '월 기부', '만원'], ['volunteer', '월 봉사', '시간', { max: 300 }], ['learnH', '주간 배움', '시간', { max: 100 }]])); }),
+    card('숫자로 재기 어려운 질문', '더 나은 사람이 된다는 것', h('ul.plain', ['내가 없으면 곤란해질 사람은 누구이고, 나는 그 사람에게 충분히 다정한가?', '내가 가진 능력 가운데 세상에 드물고 필요한 것은 무엇인가?', '편하지만 옳지 않다고 느끼면서 계속하는 일은 무엇인가?', '최근에 생각을 바꾼 적이 있는가? 무엇이 바꾸었나?'].map(x => h('li', x))), h('a.more', { href: '#/wiki' }, '위키에 답 적기'), h('p', '더 멀리 돕기: ', link('https://www.givewell.org/', '비용 대비 효과로 고른 자선단체'), ', ', link('https://sdgs.un.org/goals', 'UN 지속가능발전목표'), ', ', link('https://www.1365.go.kr/', '1365 자원봉사'), ', ', link('https://www.konos.go.kr/', '장기기증 희망등록')))];
+};
