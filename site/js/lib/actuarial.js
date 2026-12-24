@@ -68,7 +68,8 @@ export const lifetimeSim = ({ age, sex, k = 1, assets, annualSave, annualSpendRe
     for (let t = 1; t <= years; t++) {
       const a = age + t - 1;
       const flow = a < retireAge ? annualSave : (a >= pensionAge ? pension : 0) - annualSpendRetired;
-      w = (w > 0 ? w * Math.exp(drift + sigma * normal(r)) : w) + flow;
+      const z = normal(r); // 고갈된 뒤에도 뽑아야 조건을 바꿔도 같은 난수로 비교됩니다
+      w = (w > 0 ? w * Math.exp(drift + sigma * z) : w) + flow;
       if (w < 0) { if (broke == null && flow < 0) broke = age + t; w = 0; }
       cols[t].push(w);
     }

@@ -30,8 +30,8 @@ export const lineChart = ({ label, series, height = 190, fmt = v => num(v, 1), x
     const px = v => L + (X(v) - x0) / (x1 - x0 || 1) * (W - L - R), py = v => T + (hi - v) / (hi - lo) * (H - T - B);
     const g = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
     for (const t of tk) g.append(s('line', { x1: L, x2: W - R, y1: py(t), y2: py(t), class: t === 0 ? 'base' : 'grid' }), s('text', { x: L - 6, y: py(t) + 4, class: 'ax end' }, fmt(t)));
-    const n = Math.max(2, Math.min(5, Math.floor((W - L) / 90))), base = series[0].points;
-    for (let i = 0; i < n; i++) { const p = base[Math.round(i * (base.length - 1) / (n - 1))]; g.append(s('text', { x: px(p[0]), y: H - 6, class: 'ax ' + (i === 0 ? '' : i === n - 1 ? 'end' : 'mid') }, xfmt(p[0]))); }
+    const base = series[0].points, n = Math.min(base.length, Math.max(2, Math.min(5, Math.floor((W - L) / 90))));
+    for (let i = 0; i < n; i++) { const p = base[Math.round(i * (base.length - 1) / (n - 1 || 1))]; g.append(s('text', { x: px(p[0]), y: H - 6, class: 'ax ' + (i === 0 ? '' : i === n - 1 ? 'end' : 'mid') }, xfmt(p[0]))); }
     if (band) g.append(s('path', { d: 'M' + band.map(b => `${px(b[0])},${py(b[2])}`).join('L') + 'L' + [...band].reverse().map(b => `${px(b[0])},${py(b[1])}`).join('L') + 'Z', class: 'wash ' + series[0].cls }));
     for (const r of refs) g.append(s('line', { x1: L, x2: W - R, y1: py(r.y), y2: py(r.y), class: 'ref' }), s('text', { x: W - R, y: py(r.y) - 5, class: 'ax end' }, `${r.name} ${fmt(r.y)}`));
     for (const m of marks) g.append(s('line', { x1: px(m.x), x2: px(m.x), y1: T, y2: H - B, class: 'ref' }), s('text', { x: px(m.x) + 5, y: T + 10, class: 'ax' }, m.name));
