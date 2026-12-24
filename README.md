@@ -15,8 +15,8 @@
 | 일정 | 금통위, FOMC, 세금, 옵션 만기, 내 일정. `.ics` 내보내기 |
 | 내 자산 | 순자산, 미래 소득과 연금의 현재가치, 비재화 자산, 충격 시나리오, 평생 시뮬레이션, 매수·임차 비교 |
 | 내 위치 | 순자산 분위(먼저 예상하고 확인), 자기 평가와 계산 점수의 차이, 확신 시험, 예측 일지 |
-| 시간·계리 | 생존 곡선, 기간별 사망확률, 남은 자유시간, 보장 공백, 순보험료, 연금 가치 |
-| 건강·관계 | 여섯 영역 점수, 비용 대비 효과 순 실천 목록, 연락 주기 |
+| 시간·계리 | 생존 곡선, 기간별 사망확률, 남은 자유시간과 그 현재가치, 인생 대차대조표(적립률), 보장 공백, 순보험료, 연금 가치 |
+| 건강·관계 | 여섯 영역 점수, 건강 습관이 돌려주는 시간, 비용 대비 효과 순 실천 목록, 연락 주기 |
 | 사회·지구촌 | 분야별 뉴스와 자주 나온 말, 세계은행 지표, 기여 계산 |
 | 나의 위키 | `[[링크]]`와 역링크를 지원하는 개인 문서 |
 
@@ -47,6 +47,9 @@ GitHub Actions가 매일 오전 7시 10분과 오후 5시 10분(한국시간) �
 ## 계산 방법
 
 - **사망률**: 2025년 생명표의 공표 요약값(40·60·65·80세 기대여명과 생존확률)에 20·40·65·80·100세를 매듭으로 하는 구간 지수 사망력을 맞췄습니다. 기대여명 오차는 0.03년 이내이고, 40세부터의 생존확률 오차는 1%p 이내입니다. 연령별 원표를 옮긴 것이 아니며, 20세 근처의 값에는 편집 가정이 들어 있습니다. `scripts/fit-mortality.mjs`로 재현할 수 있습니다.
+- **인생 대차대조표**: 순자산, 은퇴까지 소득의 현재가치, 국민연금의 현재가치를 자산으로, 남은 생애 생활비의 현재가치를 부채로 둡니다. 해마다 생존확률을 곱하고 실질 2%로 할인합니다. 적립률은 자산 ÷ 부채이고, 부족하면 은퇴 전까지 매달 더 모아야 할 돈을 생존 가중 연금 계수로 나눠 구합니다. `site/js/lib/ledger.js`
+- **시간 자본**: 유병 기간이 생애 끝에 몰린다고 보고, 생존 연수의 기대값이 건강 기대여명과 같아지는 나이까지의 자유시간을 생존확률로 가중하고 할인합니다. 한 시간의 값은 통근까지 넣은 실질 시급입니다.
+- **건강 습관의 시간 수익률**: 신체활동이 부족한 사람의 사망 위험이 20~30% 높다는 WHO 정리를 사망력 0.8배로 넣어 늘어나는 기대여명을 구하고, 남은 생애 동안 주 2.5시간을 들인다고 보고 나눕니다. 금연은 Jha 등(NEJM 2013)의 나이별 회복 연수를 씁니다. 관찰연구의 연관성이라 인과 효과는 더 작을 수 있습니다.
 - **순보험료**: 정기보험 일시납 순보험료를 생존 연금으로 나눈 값입니다. 사업비와 가입 심사 효과는 없습니다.
 - **순자산 분위**: 가계금융복지조사의 중앙값, 3억·10억원 구간 비율, 상위 10% 문턱을 직선으로 잇고 상위 10%는 점유율을 재현하는 파레토 분포로 둡니다. 순자산 0원 이하 지점은 가정입니다.
 - **시장 스트레스**: 여덟 항목이 최근 5년 가운데 차지하는 백분위의 단순 평균입니다. 예측력이 검증된 지표가 아닙니다.
@@ -65,4 +68,12 @@ GitHub Actions가 매일 오전 7시 10분과 오후 5시 10분(한국시간) �
 
 ## 기여
 
+자세한 방법은 [CONTRIBUTING.md](CONTRIBUTING.md), 보안 문제 제보는 [SECURITY.md](SECURITY.md)를 보세요.
+
 계산식이나 기준값을 바꾸는 제안에는 출처와 테스트를 함께 넣어 주세요. 개인 자산 화면을 이슈에 올릴 때는 숫자를 가려 주세요.
+
+## English summary
+
+**Life Observatory (삶의 관측소)** is a dependency-free static dashboard for people living in Korea. It brings together daily macro and market risk indicators (Bank of Korea ECOS, World Bank, Yahoo Finance), a calendar of monetary-policy and tax dates, a household balance sheet including real estate, deposits and non-monetary capital, and actuarial tools built on the 2025 Korean life table: survival curves, term-insurance net premiums, life-annuity values, a lifetime balance sheet with a funded ratio, the present value of healthy free time, and the life-expectancy return of health habits. A self-position view compares you with national wealth and time-use statistics and trains calibration with a prediction log; a wiki view keeps linked personal notes.
+
+Personal inputs stay in the browser's `localStorage`; the only third-party request made by the page is a weather lookup for the city you pick. Data is refreshed twice a day by GitHub Actions and deployed to GitHub Pages. Run `npm test` (Node 20+) and `npm start`. This is an educational tool, not investment, tax, insurance or medical advice. Code is MIT-licensed; data belongs to its providers.
