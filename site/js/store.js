@@ -6,7 +6,7 @@ export const EXAMPLE = {
   assets: { cash: 1500, kr: 800, us: 1200, bond: 0, gold: 0, crypto: 0, pension: 900, home: 0, jeonse: 15000, other: 500 }, debts: { mortgage: 8000, credit: 300, other: 0 },
   workH: 42, workDays: 5, commuteMin: 80, sleep: 6.8, chore: 1.5, activity: 90, smoke: false, checkup: true, supSick: true, supTalk: true, supMoney: false, learnH: 2, volunteer: 0, donation: 1,
   parentAge: 63, parentSex: 'f', parentVisits: 6, self: { money: 50, health: 50, relation: 50, time: 50, growth: 50, give: 50 }, prices: { health: 0, relation: 0, free: 0 }, convert: false,
-  people: [], habits: {}, forecasts: [], quiz: {}, notes: {}, events: [], guess: null,
+  history: [], people: [], habits: {}, forecasts: [], quiz: {}, notes: {}, events: [], guess: null,
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -33,8 +33,12 @@ try { data = merge(EXAMPLE, JSON.parse(localStorage.getItem(KEY))); } catch { da
 const subs = new Set();
 export const me = () => data;
 export const onChange = f => { subs.add(f); return () => subs.delete(f); };
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { alert('브라우저 저장 공간에 쓰지 못했습니다. 파일로 내보내 두세요.'); } for (const f of [...subs]) f(); };
+let recorder = null;
+/** 저장할 때마다 변화 기록을 남기는 함수를 등록합니다. 예시 상태에서는 부르지 않습니다 */
+export const setRecorder = f => { recorder = f; };
+export const save = () => { if (recorder && !data.example) data.history = recorder(data); try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { alert('브라우저 저장 공간에 쓰지 못했습니다. 파일로 내보내 두세요.'); } for (const f of [...subs]) f(); };
 export const set = (path, v) => { const ks = path.split('.'), l = ks.pop(); let o = data; for (const k of ks) o = o[k]; o[l] = v; if (!['convert', 'guess', 'quiz'].includes(path)) data.example = false; save(); };
+export const setMany = list => { for (const [path, v] of list) { const ks = path.split('.'), l = ks.pop(); let o = data; for (const k of ks) o = o[k]; o[l] = v; } data.example = false; save(); };
 export const edit = f => { f(data); save(); };
 export const replace = x => { data = merge(EXAMPLE, x); save(); };
 export const reset = () => { data = clone(EXAMPLE); localStorage.removeItem(KEY); for (const f of [...subs]) f(); };

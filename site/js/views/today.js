@@ -1,10 +1,11 @@
-import { h, live, card, tile, badge, num, won, pct, signed, day, link, note, btn, today } from '../ui.js';
+import { h, live, card, table, badge, num, won, pct, signed, day, link, note, btn, today } from '../ui.js';
 import { me, edit, set } from '../store.js';
 import { spark } from '../charts.js';
 import { money, timeLeft, timeBudget, due, parentMeet, rankActions, DOMAINS } from '../lib/life.js';
 import { upcoming, daysBetween, addDays } from '../lib/events.js';
 import { riskBand, payment } from '../lib/quant.js';
 import { CITIES } from '../lib/ref.js';
+import { moves, dayImpact } from '../lib/insight.js';
 import { QUESTIONS } from './wiki.js';
 
 const WMO = c => (c === 0 ? '맑음' : c < 3 ? '구름 조금' : c === 3 ? '흐림' : c < 50 ? '안개' : c < 60 ? '이슬비' : c < 70 ? '비' : c < 80 ? '눈' : c < 83 ? '소나기' : c < 90 ? '눈 소나기' : '뇌우');
@@ -45,6 +46,7 @@ export default ({ market: M, news }) => {
   return [
     h('header.hero', h('div', h('p.eyebrow', t.slice(0, 4) + '년'), h('h1', day(t))), weather()),
     live(decisions),
+    live(() => changed(S)),
     h('section', h('h2', '시장과 물가'), h('div.quotes', tiles), h('p.lead', mood(M))),
     h('div.cols',
       card('다가오는 일정', '앞으로 30일', h('ul.list', ev.map(e => h('li', h('b.dd', daysBetween(t, e.date) === 0 ? '오늘' : 'D-' + daysBetween(t, e.date)), h('span', e.title, h('small', `${day(e.date)}, ${e.kind}`))))), h('a.more', { href: '#/calendar' }, '전체 일정')),
@@ -53,6 +55,13 @@ export default ({ market: M, news }) => {
     card('오늘의 질문', q, ans, h('div.row', btn('위키에 저장', () => { const v = ans.value.trim(); if (!v) return; edit(d => { const o = d.notes[key]?.body; d.notes[key] = { body: (o ? o + '\n\n' : '') + `**${q}**\n\n${v}\n\n[[나]]`, at: new Date().toISOString() }; }); ans.value = ''; saved.textContent = '저장했습니다.'; }, 'primary'), saved)),
     h('section', h('h2', '오늘의 뉴스'), news?.topics && Object.keys(news.topics).length ? h('div.newsgrid', Object.entries(news.topics).map(([k, l]) => h('div', h('h3', k), h('ul.news', l.slice(0, 3).map(n => h('li', link(n.url, n.title), h('small', n.src))))))) : note('뉴스를 불러오지 못했습니다.'), h('a.more', { href: '#/world' }, '사회·문화 흐름 보기')),
   ];
+};
+const size = z => (Math.abs(z) >= 3 ? ['매우 이례적', 'critical'] : Math.abs(z) >= 2 ? ['이례적', 'warning'] : Math.abs(z) >= 1 ? ['평소보다 큼', 'neutral'] : ['평소 수준', 'good']);
+const changed = S => {
+  const all = moves(S), odd = all.filter(m => Math.abs(m.z) >= 2), list = (odd.length >= 3 ? odd : all).slice(0, 4), p = me(), I = dayImpact(p.assets, S);
+  if (!list.length) return null;
+  return card('오늘 달라진 것', odd.length ? `최근 60거래일에 견줘 이례적인 움직임 ${odd.length}개` : '이례적인 움직임은 없습니다', table(['지표', '마지막 하루', '평소 폭의', '판단'], list.map(m => [m.name, signed(m.rate ? m.change : m.change * 100, 2, m.rate ? '%p' : '%'), num(Math.abs(m.z), 1) + '배', badge(...size(m.z))]), 'nums'),
+    I.parts.length > 0 && h('p', `마지막 거래일의 시장 움직임이 내 투자자산에 준 영향은 약 `, h('b', I.total > 0 ? '+' + won(I.total) : won(I.total)), `입니다.`), note('국내 주식은 코스피, 해외 주식은 S&P 500과 환율로 대신 계산합니다. 하루의 움직임으로 매매를 결정하지 마세요.'));
 };
 const yo = s => { const h = s?.hist; return h?.length > 12 ? (h.at(-1)[1] / h.at(-13)[1] - 1) * 100 : NaN; };
 export const mood = M => {
