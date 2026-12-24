@@ -49,3 +49,11 @@ test('운동의 시간 수익률이 계산되고, 금연은 흡연자에게만 �
   const s = G.habitReturns({ ...P, smoke: true }, D); assert.equal(s[1].id, 'quit'); assert.equal(s[1].years, 9);
   assert.deepEqual([20, 30, 40, 50, 60, 70].map(G.quitGain), [10, 10, 9, 6, 4, 0]);
 });
+test('은퇴까지 남은 기간에 소수점이 있어도 소득과 생활비를 같은 햇수로 센다', () => {
+  // 소득과 생활비가 같으면 은퇴 전 두 현재가치도 거의 같아야 합니다(남은 차이는 나이를 정수로 자른 몫).
+  // 예전에는 남은 기간의 소수부가 0.5 이상이면 생활비만 한 해 더 세어 약 3% 벌어졌습니다.
+  for (let m = 1; m <= 12; m++) {
+    const p = { ...P, birthMonth: m, income: 300, spend: 300 }, L = G.lifeBalance(p, D, { g: 0 });
+    near(L.spendPre / L.hc, 1, 0.005, `태어난 달 ${m}`);
+  }
+});

@@ -40,7 +40,7 @@ export const timeCapital = (p, today, i = 0.02) => {
  * 빚 상환액은 이미 순자산에서 빚으로 뺐으므로 생활비에 넣지 않습니다.
  */
 export const lifeBalance = (p, today, { i = 0.02, g = 0.005 } = {}) => {
-  const x = ageOf(p, today), a = Math.floor(x), m = money(p), toRetire = Math.max(0, Math.round(p.retireAge - x));
+  const x = ageOf(p, today), a = Math.floor(x), m = money(p), toRetire = Math.max(0, Math.floor(p.retireAge - x)); // humanCapital과 같은 기간
   const hc = humanCapital({ age: x, sex: p.sex, k: p.hazard, retireAge: p.retireAge, annualIncome: p.income * 12, r: i, g });
   const pension = p.pension * 12 * annuity(a, p.sex, i, { defer: Math.max(0, Math.round(p.pensionAge - x)), k: p.hazard });
   const spendPre = p.spend * 12 * annuity(a, p.sex, i, { n: toRetire, k: p.hazard });
