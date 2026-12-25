@@ -14,8 +14,15 @@ export const moves = (series, n = 60) => Object.entries(series).flatMap(([id, s]
 }).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
 /** 마지막 하루의 시장 움직임이 내 투자자산에 준 영향(대용 지수 기준) */
 export const dayImpact = (assets, series) => {
-  const r = id => { const d = series[id]?.daily; return d?.length > 1 ? d.at(-1)[1] / d.at(-2)[1] - 1 : 0; }, fx = 1 + r('usdkrw');
-  const parts = [['국내 주식', assets.kr * r('kospi')], ['해외 주식', assets.us * ((1 + r('sp500')) * fx - 1)], ['금', assets.gold * ((1 + r('gold')) * fx - 1)], ['가상자산', assets.crypto * ((1 + r('btc')) * fx - 1)]];
+  const fx = new Map(series.usdkrw?.daily || []);
+  // 해외 자산은 자산 수익 구간과 같은 날짜의 환율만 곱합니다. 구간이 어긋난 환율을 섞지 않습니다.
+  const r = (id, foreign = false) => {
+    const d = series[id]?.daily; if (!d || d.length < 2) return 0;
+    const [d0, v0] = d.at(-2), [d1, v1] = d.at(-1);
+    const f = foreign && fx.has(d0) && fx.has(d1) ? fx.get(d1) / fx.get(d0) : 1;
+    return v1 / v0 * f - 1;
+  };
+  const parts = [['국내 주식', assets.kr * r('kospi')], ['해외 주식', assets.us * r('sp500', true)], ['금', assets.gold * r('gold', true)], ['가상자산', assets.crypto * r('btc', true)]];
   return { total: sum(parts.map(p => p[1])), parts: parts.filter(p => p[1] !== 0) };
 };
 /** 원화로 바꾼 주간 시계열 */
@@ -65,9 +72,13 @@ export const addSnapshot = (history, s, cap = 1500) => [...history.filter(x => x
 /* ---------- 붙여넣기 입력 ---------- */
 /** '3억 2,000만원', '320', '3200000원' → 만원. 단위가 없으면 만원으로 봅니다 */
 export const parseMoney = s => {
-  const t = s.replace(/[,\s]/g, ''), neg = /^[-−]/.test(t), m = t.replace(/^[-−]/, '').match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)천만?)?(?:(\d+(?:\.\d+)?)(만)?)?(원)?$/);
-  if (!m || (!m[1] && !m[2] && !m[3])) return null;
-  const plainWon = m[5] && m[3] && !m[4] && !m[1] && !m[2], v = (+m[1] || 0) * 10000 + (+m[2] || 0) * 1000 + (plainWon ? m[3] / 10000 : +m[3] || 0);
+  const t = s.replace(/[,\s]/g, ''), neg = /^[-−]/.test(t), m = t.replace(/^[-−]/, '').match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)천(만)?)?(?:(\d+(?:\.\d+)?)(만)?)?(원)?$/);
+  if (!m || (!m[1] && !m[2] && !m[4])) return null;
+  // 천·끝수에 '만'이 공통으로 붙으면 천도 만원 단위로 읽습니다. 예: 5천500만원=5500, 5천500원=0.55 (만원)
+  const cheonInManWon = Boolean(m[3] || m[5] || !m[6]);
+  const cheon = !m[2] ? 0 : cheonInManWon ? +m[2] * 1000 : +m[2] / 10;
+  const tail = !m[4] ? 0 : m[5] || !m[6] ? +m[4] : +m[4] / 10000;
+  const v = (+m[1] || 0) * 10000 + cheon + tail;
   return neg ? -v : v;
 };
 const numOf = s => { const m = s.replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
