@@ -45,3 +45,13 @@ test('하루 영향은 자산 구간과 같은 날짜의 환율만 곱한다', (
   const noFx = { daily: [['2026-12-23', 90], ['2026-12-24', 180]] };
   near(I.dayImpact({ kr: 0, us: 100, gold: 0, crypto: 0 }, { sp500: sp, usdkrw: noFx }).total, 10, 1e-9);
 });
+
+test('붙여넣기 금액의 끝 단위 만은 앞의 천에도 적용된다', () => {
+  for (const [text, amount] of [
+    ['5천500만원', 5500], ['5천500만', 5500], ['5천만500만원', 5500],
+    ['1억 5천500만원', 15500], ['-5천500만원', -5500],
+    ['5천500원', 0.55], ['5천만5000원', 5000.5],
+  ]) assert.equal(I.parseMoney(text), amount, text);
+  const { ok } = I.parseInput('현금·예금: 5천500만원');
+  assert.ok(ok.some(([key, , value]) => key === 'assets.cash' && value === 5500));
+});

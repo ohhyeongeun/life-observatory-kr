@@ -74,8 +74,9 @@ export const addSnapshot = (history, s, cap = 1500) => [...history.filter(x => x
 export const parseMoney = s => {
   const t = s.replace(/[,\s]/g, ''), neg = /^[-−]/.test(t), m = t.replace(/^[-−]/, '').match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)천(만)?)?(?:(\d+(?:\.\d+)?)(만)?)?(원)?$/);
   if (!m || (!m[1] && !m[2] && !m[4])) return null;
-  // '원'이 붙으면 만이 붙지 않은 천·끝수는 원 단위로 읽습니다. 예: 5천원=0.5, 1억 5000원=10000.5 (만원)
-  const cheon = !m[2] ? 0 : m[3] || !m[6] ? +m[2] * 1000 : +m[2] / 10;
+  // 천·끝수에 '만'이 공통으로 붙으면 천도 만원 단위로 읽습니다. 예: 5천500만원=5500, 5천500원=0.55 (만원)
+  const cheonInManWon = Boolean(m[3] || m[5] || !m[6]);
+  const cheon = !m[2] ? 0 : cheonInManWon ? +m[2] * 1000 : +m[2] / 10;
   const tail = !m[4] ? 0 : m[5] || !m[6] ? +m[4] : +m[4] / 10000;
   const v = (+m[1] || 0) * 10000 + cheon + tail;
   return neg ? -v : v;
